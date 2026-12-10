@@ -1,0 +1,12 @@
+[project]
+name = "snake-game"
+version = "0.1.0"
+description = "Snake Game with Computer Vision Control"
+authors = [{name = "Grok Team"}]
+requires-python = "==3.10.*"
+dependencies = [
+    "opencv-python==4.10.0.84",
+    "imutils==0.5.4",
+    "numpy==1.26.4",
+    "gradio>=5,<6",
+]
