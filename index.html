@@ -1,0 +1,1059 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snake Game: Teach a Computer to See Colors</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 10 10%27%3E%3Crect width=%2710%27 height=%2710%27 rx=%272%27 fill=%27%2315803d%27/%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#f3f6fb; --ink:#111827; --muted:#4b5563; --card:#ffffff; --line:#cbd5e1;
+    --brand:#15803d; --brand-ink:#ffffff; --brand-soft:#dcfce7;
+    --red:#b91c1c; --red-soft:#fee2e2; --info:#1d4ed8; --info-soft:#dbeafe;
+    --warn-soft:#fef3c7; --warn:#92400e; --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;font:17px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+  header{background:#0f172a;color:#fff;padding:18px 20px}
+  header h1{margin:0;font-size:1.5rem}
+  header p{margin:4px 0 0;color:#cbd5e1;font-size:.95rem}
+  .wrap{max-width:1040px;margin:0 auto;padding:0 16px}
+  :focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
+  a{color:var(--info)}
+  /* ---- stepper ---- */
+  nav.stepper{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:30}
+  nav.stepper ol{list-style:none;margin:0;padding:10px 0 6px;display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  nav.stepper button{width:100%;text-align:left;border:2px solid var(--line);background:#fff;border-radius:12px;padding:8px 10px;font:inherit;font-size:.92rem;cursor:pointer;color:var(--ink)}
+  nav.stepper button b{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#e5e7eb;margin-right:6px;font-size:.9rem}
+  nav.stepper button[aria-current="step"]{border-color:var(--brand);background:var(--brand-soft);font-weight:700}
+  nav.stepper button[aria-current="step"] b{background:var(--brand);color:#fff}
+  .bar{height:8px;background:#e5e7eb;border-radius:99px;margin:4px 0 10px;overflow:hidden}
+  .bar>i{display:block;height:100%;background:var(--brand);transition:width .3s}
+  @media (max-width:640px){nav.stepper button span{display:none}}
+  /* ---- layout ---- */
+  main{padding:18px 0 60px}
+  section.step{display:none}
+  section.step.on{display:block}
+  h2{font-size:1.5rem;margin:6px 0 10px}
+  h3{font-size:1.15rem;margin:0 0 6px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin:14px 0}
+  .explain{background:var(--info-soft);border:2px solid #93c5fd;border-radius:var(--radius);padding:14px 16px;margin:12px 0}
+  .explain h3{color:#1e3a8a}
+  .honest{background:var(--warn-soft);border:2px solid #fcd34d;border-radius:var(--radius);padding:12px 16px;margin:12px 0}
+  .privacy{background:var(--brand-soft);border:2px solid #86efac;border-radius:var(--radius);padding:10px 14px;margin:12px 0;font-size:.95rem}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  @media (max-width:760px){.grid2,.grid3{grid-template-columns:1fr}}
+  .pill{display:inline-block;padding:2px 10px;border-radius:99px;font-weight:700;font-size:.85rem}
+  .pill.ai{background:#ede9fe;color:#5b21b6}.pill.logic{background:#ffedd5;color:#9a3412}
+  button.btn,label.btn{font:inherit;font-weight:600;border:2px solid var(--brand);background:var(--brand);color:var(--brand-ink);border-radius:10px;padding:8px 14px;cursor:pointer;display:inline-block}
+  button.btn.alt,label.btn.alt{background:#fff;color:var(--brand)}
+  button.btn.red{background:var(--red);border-color:var(--red)}
+  button.btn:disabled{opacity:.5;cursor:not-allowed}
+  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  .nav-row{display:flex;justify-content:space-between;gap:10px;margin-top:18px}
+  ul.clean{padding-left:20px;margin:6px 0}
+  /* ---- canvases ---- */
+  canvas{background:#111827;border-radius:10px;width:100%;height:auto;display:block}
+  .cv{position:relative}
+  .cv figcaption,figure figcaption{font-size:.85rem;color:var(--muted);margin-top:4px}
+  figure{margin:0}
+  #camBar{display:none}
+  #camBar.on{display:block}
+  #camStatus{font-weight:600}
+  /* ---- hsv ---- */
+  .strip{position:relative;height:26px;border-radius:8px;border:1px solid #6b7280;margin:6px 0 2px}
+  .strip .mk{position:absolute;top:-4px;bottom:-4px;width:4px;background:#fff;border:2px solid #000;border-radius:3px;transform:translateX(-50%)}
+  .strip .span{position:absolute;top:0;bottom:0;border:3px solid #000;border-radius:6px;box-shadow:0 0 0 2px #fff inset}
+  .swatch{width:100%;height:90px;border-radius:10px;border:1px solid #6b7280}
+  label.sl{display:grid;grid-template-columns:150px 1fr 120px;gap:8px;align-items:center;margin:4px 0;font-size:.95rem}
+  label.sl input{width:100%}
+  @media (max-width:560px){label.sl{grid-template-columns:1fr}}
+  .readout{font:600 1rem ui-monospace,Menlo,Consolas,monospace;background:#f1f5f9;border:1px solid var(--line);border-radius:8px;padding:6px 10px;display:inline-block;margin:3px 0}
+  table.px{border-collapse:collapse;font:.78rem ui-monospace,Menlo,monospace}
+  table.px td{border:1px solid #9ca3af;padding:3px 5px;text-align:center}
+  /* ---- game ---- */
+  .board{position:relative;max-width:600px;margin:0 auto}
+  #overlay{position:absolute;inset:0;display:none;place-items:center;background:rgba(15,23,42,.78);border-radius:10px;text-align:center;color:#fff;padding:16px}
+  #overlay.on{display:grid}
+  #overlay h3{font-size:1.8rem;color:#fff;margin:0}
+  #overlay p{margin:6px 0 12px;font-size:1.15rem}
+  .score{font-size:1.6rem;font-weight:800}
+  #gameHint{border-radius:10px;padding:8px 12px;margin:8px 0;font-weight:600}
+  #gameHint.warn{background:var(--warn-soft);color:var(--warn);border:2px solid #fcd34d}
+  #gameHint.info{background:var(--info-soft);color:#1e3a8a;border:2px solid #93c5fd}
+  #gameHint.ok{background:var(--brand-soft);color:#14532d;border:2px solid #86efac}
+  .ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+  .ctl label{display:block;font-weight:600;font-size:.95rem}
+  .ctl input[type=range]{width:100%}
+  .ctl input[type=number],.ctl select{font:inherit;padding:5px;width:100%}
+  .small{font-size:.88rem;color:var(--muted)}
+  footer{border-top:1px solid var(--line);padding:16px 0 40px;color:var(--muted);font-size:.9rem}
+  .sr{position:absolute;left:-9999px}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>Snake Game: Teach a Computer to See Colors</h1>
+    <p>Play Snake with a green object and your webcam. Then find out how the computer sees it.</p>
+  </div>
+</header>
+
+<nav class="stepper" aria-label="Lesson steps">
+  <div class="wrap">
+    <ol>
+      <li><button type="button" data-step="1"><b>1</b><span>Understand the problem</span></button></li>
+      <li><button type="button" data-step="2"><b>2</b><span>Data: the camera feed</span></button></li>
+      <li><button type="button" data-step="3"><b>3</b><span>Train: teach the colors</span></button></li>
+      <li><button type="button" data-step="4"><b>4</b><span>Test and play</span></button></li>
+    </ol>
+    <div class="bar" role="progressbar" aria-label="Lesson progress" aria-valuemin="1" aria-valuemax="4" aria-valuenow="1"><i id="barFill" style="width:25%"></i></div>
+  </div>
+</nav>
+
+<main class="wrap" id="main">
+
+<!-- Camera controls: shown on steps 2-4 -->
+<div id="camBar" class="card">
+  <div class="row">
+    <button type="button" class="btn" id="btnCam">Start camera</button>
+    <button type="button" class="btn alt" id="btnCamStop" disabled>Stop camera</button>
+    <label class="btn alt" for="fileImg">Upload a picture</label>
+    <input type="file" id="fileImg" accept="image/*" class="sr">
+    <button type="button" class="btn alt" id="btnSample">Use the sample picture</button>
+    <span id="camStatus" role="status" aria-live="polite">No picture yet.</span>
+  </div>
+  <p class="small" style="margin:8px 0 0"><b>Your pictures stay in your browser.</b> Camera frames are never sent anywhere and never saved. The browser asks for camera permission only after you click "Start camera".</p>
+</div>
+
+<!-- ============================ STEP 1 ============================ -->
+<section class="step" id="step1" aria-labelledby="h1">
+  <h2 id="h1">Step 1: Understand the problem</h2>
+  <div class="explain">
+    <h3>What's happening and why?</h3>
+    <p>Snake is a simple, addictive game. You steer a snake around the screen to eat food. Every time you eat, the snake gets longer, so it gets harder to steer without crashing.</p>
+    <p><b>Our question:</b> can we play Snake with <i>no keyboard</i>, using a live camera and AI instead?</p>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h3>The rules of Snake</h3>
+      <ul class="clean">
+        <li>If the snake catches the <b>red food</b>: it <b>grows by one segment</b>, you <b>earn a point</b>, and a new red dot appears somewhere else.</li>
+        <li>If it doesn't catch food: it stays the same length and the game goes on.</li>
+        <li>The goal is to <b>avoid hitting your own body or the walls</b>. If you do, the game is over.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Our plan: two parts</h3>
+      <p><span class="pill ai">AI part</span> Teach the computer to find <b>green</b> (the snake) and <b>red</b> (the food) in the camera picture. This is computer vision. The computer keeps tracking where the green object is.</p>
+      <p><span class="pill logic">Computer logic</span> The game rules:</p>
+      <ol class="clean">
+        <li>Find the snake's <b>direction</b> from how the green color moves.</li>
+        <li>Check when the snake <b>overlaps the food</b>. Grow and drop new food at a random spot.</li>
+        <li><b>End the game</b> if the snake touches itself or the boundary.</li>
+        <li>Keep a <b>live score</b>. Show the final score at the end.</li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="honest">
+    <b>Be honest about "AI" here:</b> the computer "learns" by being <b>told which color range to look for</b>. There is no trained neural network and no model file. You will set the range yourself in Step 3, so you can see exactly what the computer sees.
+  </div>
+
+  <div class="card">
+    <h3>The 4 steps (see the bar at the top)</h3>
+    <ol class="clean">
+      <li><b>Understand the problem</b> (you are here)</li>
+      <li><b>Data:</b> the camera video is our data. It is a grid of pixels.</li>
+      <li><b>Train:</b> teach the computer the colors, with HSV.</li>
+      <li><b>Test and play:</b> the real game.</li>
+    </ol>
+  </div>
+
+  <div class="nav-row"><span></span><button type="button" class="btn" data-go="2">Next: the camera feed →</button></div>
+</section>
+
+<!-- ============================ STEP 2 ============================ -->
+<section class="step" id="step2" aria-labelledby="h2">
+  <h2 id="h2">Step 2: Data acquisition (the camera feed)</h2>
+  <div class="explain">
+    <h3>What's happening and why?</h3>
+    <p>Our "data" is the <b>video from your webcam</b>. A video is many pictures (frames) shown quickly. Each frame is a grid of tiny squares called pixels. Each pixel is three numbers: how much <b>R</b>ed, <b>G</b>reen and <b>B</b>lue light it has (0 to 255).</p>
+    <p>The computer never "sees" a green ball. It only sees a big table of numbers. Move your mouse over the picture to read them.</p>
+  </div>
+  <div class="card">
+    <b>Tips for the best results</b>
+    <ul class="clean">
+      <li>Use a <b>solid green object</b>: a cap, a toy or a green card.</li>
+      <li>Use a <b>plain background</b> and <b>good light</b> in front of you, not behind you.</li>
+      <li>Keep <b>other green or red things</b> (clothes, posters) out of the picture.</li>
+    </ul>
+  </div>
+  <div class="grid2">
+    <figure>
+      <canvas id="s2frame" width="320" height="240" tabindex="0" aria-label="Camera frame. Move the mouse or use arrow keys to inspect a pixel."></canvas>
+      <figcaption>Mirrored camera frame (320×240 = 76,800 pixels). Hover, or focus and use arrow keys.</figcaption>
+    </figure>
+    <div>
+      <canvas id="s2zoom" width="252" height="252" style="max-width:252px;image-rendering:pixelated" aria-hidden="true"></canvas>
+      <p><span class="readout" id="s2read">Move over the picture…</span></p>
+      <p class="small" style="margin:0 0 4px">The 3×3 pixels around your pointer, as numbers (R,G,B):</p>
+      <table class="px" id="s2table" aria-label="RGB values of nearby pixels"></table>
+    </div>
+  </div>
+  <div class="nav-row"><button type="button" class="btn alt" data-go="1">← Back</button><button type="button" class="btn" data-go="3">Next: teach the colors →</button></div>
+</section>
+
+<!-- ============================ STEP 3 ============================ -->
+<section class="step" id="step3" aria-labelledby="h3t">
+  <h2 id="h3t">Step 3: Train (teach the computer the colors)</h2>
+  <div class="explain">
+    <h3>What's happening and why?</h3>
+    <p>The computer finds a color in 5 moves: <b>1.</b> read the pixels, <b>2.</b> convert them to HSV, <b>3.</b> choose a color range (for example "green is hue 29 to 93"), <b>4.</b> mark the matching pixels, <b>5.</b> clean up the noise and track the biggest patch.</p>
+    <p><b>Here the computer "learns" by being told which color range to look for.</b> Work through stages a to e below. They all use the same live picture.</p>
+  </div>
+
+  <!-- a -->
+  <div class="card">
+    <h3>a. RGB vs. HSV</h3>
+    <p><b>RGB</b> mixes red, green and blue light. It is how screens make color, but it is hard to say "find green" with it, because green gets lighter and darker. <b>HSV</b> splits a color into three simple ideas:</p>
+    <ul class="clean">
+      <li>Hue = <i>which</i> color it is (red, yellow, green, blue…).</li>
+      <li>Saturation = how <i>strong or dull</i> it is (gray is dull).</li>
+      <li>Value = how <i>bright or dark</i> it is (black is dark).</li>
+    </ul>
+    <div class="grid2">
+      <div>
+        <label class="sl"><span>Hue (0–179)</span><input type="range" id="pH" min="0" max="179" value="65"><output id="oH"></output></label>
+        <div class="strip" id="stH"><i class="mk"></i></div>
+        <label class="sl"><span>Saturation (0–255)</span><input type="range" id="pS" min="0" max="255" value="200"><output id="oS"></output></label>
+        <div class="strip" id="stS"><i class="mk"></i></div>
+        <label class="sl"><span>Value (0–255)</span><input type="range" id="pV" min="0" max="255" value="200"><output id="oV"></output></label>
+        <div class="strip" id="stV"><i class="mk"></i></div>
+      </div>
+      <div>
+        <div class="swatch" id="pSwatch" role="img" aria-label="Color preview"></div>
+        <p><span class="readout" id="pRead"></span></p>
+      </div>
+    </div>
+    <p class="small"><b>Careful with the hue scale!</b> The OpenCV library used by the course counts hue from <b>0 to 179</b>. Many web color tools use <b>0 to 360 degrees</b>. OpenCV hue = degrees ÷ 2. This page shows both, like "hue 65 = 130°".</p>
+  </div>
+
+  <!-- b -->
+  <div class="card">
+    <h3>b. Tell the computer which color to look for</h3>
+    <p>Set the lower and upper limit for H, S and V. Pixels inside <b>all three</b> limits turn <b>white</b> in the mask. Everything else is black. The limits are the thresholds. These sliders are for the <b>green</b> snake controller.</p>
+    <div class="row" style="margin-bottom:8px">
+      <button type="button" class="btn alt" id="presetCourse">Course values (29,86,18 – 93,255,255)</button>
+      <button type="button" class="btn alt" id="presetSlide">Slide: hue 35–85</button>
+    </div>
+    <div id="sliders"></div>
+    <div class="strip" id="hueBand" aria-hidden="true"><i class="span"></i></div>
+    <p class="small" id="hueNote"></p>
+    <div class="grid2">
+      <figure><canvas id="bCam" width="320" height="240"></canvas><figcaption>Camera</figcaption></figure>
+      <figure><canvas id="bMask" width="320" height="240"></canvas><figcaption>Mask: white = "this pixel counts as green"</figcaption></figure>
+    </div>
+    <p class="small">The two slides in the course disagree a little: one says (29,86,18)–(93,255,255), the other says "hue between 35 and 85". Try both presets and compare.</p>
+  </div>
+
+  <!-- c -->
+  <div class="card">
+    <h3>c. Clean up the noise</h3>
+    <p>A camera picture is never perfect. Tiny white dots (noise) show up in the mask. We remove them by <b>eroding</b> (shrink every white patch, so tiny dots vanish) and then <b>dilating</b> (grow the patches back). We also ignore any patch whose radius is too small.</p>
+    <div class="row">
+      <label><input type="checkbox" id="cleanOn" checked> Remove noise</label>
+      <label class="sl" style="grid-template-columns:auto 160px 50px"><span>Smallest object radius</span><input type="range" id="minR" min="0" max="30" value="5"><output id="oMinR"></output></label>
+      <label class="sl" style="grid-template-columns:auto 120px 30px"><span>Erode/dilate times</span><input type="range" id="cleanIt" min="1" max="4" value="2"><output id="oIt"></output></label>
+    </div>
+    <div class="grid2">
+      <figure><canvas id="cRaw" width="320" height="240"></canvas><figcaption>Before: <span id="cRawN">0</span> white pixels</figcaption></figure>
+      <figure><canvas id="cClean" width="320" height="240"></canvas><figcaption>After: <span id="cCleanN">0</span> white pixels</figcaption></figure>
+    </div>
+  </div>
+
+  <!-- d -->
+  <div class="card">
+    <h3>d. Track the color</h3>
+    <p>Now find the <b>largest white patch</b> (a "blob"). We draw a circle around it and a dot at its center. The center's (x, y) is where the object is, and that is what moves the snake. We do the same for <b>red</b>. Red is tricky: it sits at both ends of the hue scale (0–10 and 170–179), so we use two bands.</p>
+    <canvas id="dTrack" width="320" height="240" style="max-width:640px"></canvas>
+    <p><span class="readout" id="dGreen">Green: —</span> <span class="readout" id="dRed">Red: —</span></p>
+    <p class="small">Red range used: hue 0–10 and 170–179, saturation 100–255, value 70–255. The course only <i>draws</i> the apple in red, so this red detector is an extra for teaching.</p>
+  </div>
+
+  <!-- e -->
+  <div class="card">
+    <h3>e. Calibrate: let the computer suggest a range</h3>
+    <p>Click on your object in the picture. We read the HSV of that spot and suggest a range around it.</p>
+    <canvas id="eCal" width="320" height="240" style="max-width:640px;cursor:crosshair" aria-label="Click your object to calibrate"></canvas>
+    <div class="row" style="margin-top:8px">
+      <button type="button" class="btn alt" id="calCenter">Calibrate from the center of the picture</button>
+      <button type="button" class="btn" id="calApply" disabled>Use this range</button>
+    </div>
+    <p><span class="readout" id="calRead">Click on the picture…</span></p>
+    <p class="small" id="calNote"></p>
+  </div>
+
+  <div class="nav-row"><button type="button" class="btn alt" data-go="2">← Back</button><button type="button" class="btn" data-go="4">Next: test and play →</button></div>
+</section>
+
+<!-- ============================ STEP 4 ============================ -->
+<section class="step" id="step4" aria-labelledby="h4">
+  <h2 id="h4">Step 4: Test and play</h2>
+  <div class="explain">
+    <h3>What's happening and why?</h3>
+    <p>Every frame, the computer finds your green object (Step 3). In <b>Swipe</b> mode, a quick move of the object left, right, up or down turns the snake that way. The snake moves one square at a time. If its head lands on the red apple, the snake grows and you score. If it hits a wall or itself, the game is over.</p>
+    <p>No camera? Use the <b>arrow keys</b> or <b>W A S D</b>. Press <b>Q</b> or the Stop button to stop.</p>
+  </div>
+
+  <div class="row" style="justify-content:space-between">
+    <div class="score" aria-live="polite">Score: <span id="score">0</span><span id="targetTxt"></span></div>
+    <div class="row">
+      <button type="button" class="btn" id="btnStart">Start game</button>
+      <button type="button" class="btn red" id="btnStop">Stop (Q)</button>
+    </div>
+  </div>
+  <div id="gameHint" class="info" role="status"></div>
+  <div class="board">
+    <canvas id="game" width="480" height="360" aria-label="Snake game board"></canvas>
+    <div id="overlay" role="alertdialog" aria-labelledby="ovTitle">
+      <div>
+        <h3 id="ovTitle">Game over</h3>
+        <p id="ovText"></p>
+        <button type="button" class="btn" id="btnAgain">Play again</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <label><input type="checkbox" id="dbgOn"> <b>Show "How the computer decided"</b></label>
+    <div id="dbg" hidden>
+      <div class="grid2" style="margin-top:8px">
+        <figure><canvas id="dbgMask" width="320" height="240"></canvas><figcaption>The mask for this frame (after cleanup)</figcaption></figure>
+        <div>
+          <p><b>Tracked position (x, y):</b> <span class="readout" id="dbgXY">not found</span></p>
+          <p><b>Grid cell:</b> <span class="readout" id="dbgCell">—</span></p>
+          <p><b>Direction:</b> <span class="readout" id="dbgDir">—</span></p>
+          <p><b>Why:</b> <span id="dbgWhy">—</span></p>
+          <p><b>Ate apple on the last move?</b> <span class="readout" id="dbgAte">no</span></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Continuous improvement</h3>
+    <div class="ctl">
+      <label>Speed: <output id="oSpeed"></output><input type="range" id="setSpeed" min="1" max="10" value="5"></label>
+      <label>Apples on the board<input type="number" id="setApples" min="1" max="5" value="1"></label>
+      <label>Target score (0 = play forever)<input type="number" id="setTarget" min="0" max="50" value="5"></label>
+      <label>How the object steers
+        <select id="setControl">
+          <option value="move">Swipe: move the object in a direction</option>
+          <option value="follow">Follow: the head chases the object</option>
+        </select>
+      </label>
+    </div>
+    <p class="small">Speed changes apply at once. Apples and target score apply when the next game starts. The course ends the game at 5 apples, so that is our default target.</p>
+    <p><b>Ideas to try next:</b></p>
+    <ul class="clean">
+      <li><b>Better lighting</b> makes the green mask steadier.</li>
+      <li><b>More colors:</b> use a blue object for a second player.</li>
+      <li><b>Obstacles:</b> add walls inside the board that end the game.</li>
+      <li><b>Speed up</b> as the score grows.</li>
+    </ul>
+  </div>
+
+  <div class="nav-row"><button type="button" class="btn alt" data-go="3">← Back</button><span></span></div>
+</section>
+
+<footer>
+  <p>Everything runs in your browser. No pictures are uploaded or stored.</p>
+</footer>
+</main>
+
+<video id="video" playsinline muted style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none"></video>
+
+<script>
+"use strict";
+
+/* ======================================================================
+   Snake Game: teach a computer to see colors.
+   Function names follow the course blocks:
+   setupGame, startCamera, captureFrame, drawApple, detectColor,
+   moveSnake, checkAte, drawSnake, updateScore, gameOver
+   ====================================================================== */
+
+// ---- Settings and shared state ---------------------------------------
+const W = 320, H = 240;                          // every camera frame is shrunk to this size
+const GRID = { cols: 24, rows: 18, cell: 20 };   // game board: 24 x 18 squares of 20px
+const GREEN_DEFAULT = { hLo: 29, sLo: 86, vLo: 18, hHi: 93, sHi: 255, vHi: 255 }; // course values (OpenCV scale)
+const RED_RANGES = [                             // red sits at both ends of the hue scale
+  { h: [0, 10],   s: [100, 255], v: [70, 255] },
+  { h: [170, 179], s: [100, 255], v: [70, 255] }
+];
+const SWIPE_MIN = 18;                            // pixels the object must move (in 0.3 s) to count as a swipe
+const DIRS = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } };
+const OPPOSITE = { up: 'down', down: 'up', left: 'right', right: 'left' };
+
+let green = { ...GREEN_DEFAULT };                // the range the student teaches the computer
+let cleanup = { on: true, iterations: 2, minRadius: 5 };
+let settings = { speed: 5, apples: 1, target: 5, control: 'move' };
+let source = null;                               // { kind: 'camera'|'image'|'canvas', el, mirror }
+let latest = { frame: null };
+let step = 1;
+let game = null;
+
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+/* ----------------------------------------------------------------------
+   AI part 1: colors
+   ---------------------------------------------------------------------- */
+
+// Convert one RGB pixel to HSV on the OpenCV scale:
+// H = 0..179 (half of the 0..360 degrees), S = 0..255, V = 0..255.
+function rgbToHsv(r, g, b, out) {
+  out = out || [0, 0, 0];
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+  let h = 0;                                   // hue in degrees, 0..360
+  if (d > 0) {
+    if (max === r) h = 60 * (g - b) / d;        // somewhere between yellow and magenta (through red)
+    else if (max === g) h = 120 + 60 * (b - r) / d;  // between cyan and yellow (through green)
+    else h = 240 + 60 * (r - g) / d;            // between magenta and cyan (through blue)
+    if (h < 0) h += 360;
+  }
+  out[0] = Math.round(h / 2) % 180;             // OpenCV stores hue as degrees / 2
+  out[1] = max === 0 ? 0 : Math.round(255 * d / max);  // saturation: how far from gray
+  out[2] = Math.round(max);                     // value: the brightest of R, G, B
+  return out;
+}
+
+// The reverse (used by the HSV picker so you can see the color you choose).
+function hsvToRgb(h, s, v) {
+  const H = (h * 2) / 60, S = s / 255, V = v / 255;
+  const c = V * S, x = c * (1 - Math.abs(H % 2 - 1)), m = V - c;
+  const t = [[c, x, 0], [x, c, 0], [0, c, x], [0, x, c], [x, 0, c], [c, 0, x]][Math.floor(H) % 6];
+  return t.map(n => Math.round((n + m) * 255));
+}
+
+// 3x3 shrink (erode) or grow (dilate) of a 0/1 mask. Out-of-picture pixels are ignored.
+function morph(src, w, h, doErode) {
+  const tmp = new Uint8Array(w * h), out = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {        // left-right pass
+    const i = y * w + x; let v = src[i];
+    if (x > 0)     v = doErode ? (v & src[i - 1]) : (v | src[i - 1]);
+    if (x < w - 1) v = doErode ? (v & src[i + 1]) : (v | src[i + 1]);
+    tmp[i] = v;
+  }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {        // up-down pass
+    const i = y * w + x; let v = tmp[i];
+    if (y > 0)     v = doErode ? (v & tmp[i - w]) : (v | tmp[i - w]);
+    if (y < h - 1) v = doErode ? (v & tmp[i + w]) : (v | tmp[i + w]);
+    out[i] = v;
+  }
+  return out;
+}
+
+// Find the largest white patch (blob) in a mask. Returns its center, radius and size,
+// or null if there is none (or it is smaller than minRadius, like the course's radius check).
+function findBiggestBlob(mask, w, h, minRadius) {
+  const seen = new Uint8Array(w * h), stack = new Int32Array(w * h);
+  let best = null;
+  for (let s = 0; s < w * h; s++) {
+    if (!mask[s] || seen[s]) continue;
+    let sp = 0, area = 0, sx = 0, sy = 0;
+    stack[sp++] = s; seen[s] = 1;
+    while (sp) {                                // flood fill: visit every connected white pixel
+      const p = stack[--sp], x = p % w, y = (p / w) | 0;
+      area++; sx += x; sy += y;
+      if (x > 0     && mask[p - 1] && !seen[p - 1]) { seen[p - 1] = 1; stack[sp++] = p - 1; }
+      if (x < w - 1 && mask[p + 1] && !seen[p + 1]) { seen[p + 1] = 1; stack[sp++] = p + 1; }
+      if (y > 0     && mask[p - w] && !seen[p - w]) { seen[p - w] = 1; stack[sp++] = p - w; }
+      if (y < h - 1 && mask[p + w] && !seen[p + w]) { seen[p + w] = 1; stack[sp++] = p + w; }
+    }
+    if (!best || area > best.area) best = { area, x: sx / area, y: sy / area };
+  }
+  if (!best) return null;
+  best.radius = Math.sqrt(best.area / Math.PI);  // radius of a circle with the same area
+  return best.radius >= minRadius ? best : null;
+}
+
+// Find a color in a frame.
+//   ranges: list of { h:[lo,hi], s:[lo,hi], v:[lo,hi] }  (a pixel matching ANY range counts)
+//   opts:   { cleanup:true/false, iterations, minRadius }
+// Steps: (1) pixel -> HSV  (2) inside the range? -> mask  (3) remove noise  (4) biggest blob
+function detectColor(frame, ranges, opts) {
+  const data = frame.data, n = frame.width * frame.height;
+  const raw = new Uint8Array(n), hsv = [0, 0, 0];
+  let rawCount = 0;
+  for (let i = 0, p = 0; i < n; i++, p += 4) {
+    rgbToHsv(data[p], data[p + 1], data[p + 2], hsv);        // 1. RGB -> HSV
+    for (const r of ranges) {                                 // 2. inside the range?
+      if (hsv[0] >= r.h[0] && hsv[0] <= r.h[1] &&
+          hsv[1] >= r.s[0] && hsv[1] <= r.s[1] &&
+          hsv[2] >= r.v[0] && hsv[2] <= r.v[1]) { raw[i] = 1; rawCount++; break; }
+    }
+  }
+  let mask = raw;
+  if (opts.cleanup) {                                         // 3. remove noise
+    for (let k = 0; k < opts.iterations; k++) mask = morph(mask, frame.width, frame.height, true);   // erode
+    for (let k = 0; k < opts.iterations; k++) mask = morph(mask, frame.width, frame.height, false);  // dilate
+  }
+  let count = 0; for (let i = 0; i < n; i++) count += mask[i];
+  const blob = findBiggestBlob(mask, frame.width, frame.height, opts.minRadius);  // 4. track
+  return { raw, mask, blob, rawCount, count };
+}
+
+const greenRanges = () => [{ h: [green.hLo, green.hHi], s: [green.sLo, green.sHi], v: [green.vLo, green.vHi] }];
+const detectOpts = () => ({ cleanup: cleanup.on, iterations: cleanup.iterations, minRadius: cleanup.minRadius });
+
+/* ----------------------------------------------------------------------
+   Camera and frames
+   ---------------------------------------------------------------------- */
+
+const video = $('video');
+const work = document.createElement('canvas');
+work.width = W; work.height = H;
+const wctx = work.getContext('2d', { willReadFrequently: true });
+
+function setCamStatus(text) { $('camStatus').textContent = text; }
+
+// Start the webcam. The browser asks for permission only now, because you clicked the button.
+async function startCamera() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    setCamStatus('This browser or address cannot use the camera. Open the page from http://localhost (see the README).');
+    return false;
+  }
+  try {
+    stopCamera();
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' }, audio: false
+    });
+    video.srcObject = stream;
+    await video.play();
+    source = { kind: 'camera', el: video, mirror: true };   // mirror it, like a real mirror
+    $('btnCamStop').disabled = false;
+    setCamStatus('Camera is on.');
+    return true;
+  } catch (err) {
+    const msgs = {
+      NotAllowedError: 'Camera permission was blocked. Allow it in the browser address bar, or use a picture / the keyboard.',
+      NotFoundError: 'No camera found. Upload a picture, use the sample picture, or play with the keyboard.',
+      NotReadableError: 'The camera is busy in another app. Close that app and try again.'
+    };
+    setCamStatus(msgs[err.name] || 'Could not start the camera (' + err.name + ').');
+    return false;
+  }
+}
+
+function stopCamera() {
+  if (video.srcObject) { video.srcObject.getTracks().forEach(t => t.stop()); video.srcObject = null; }
+  if (source && source.kind === 'camera') source = null;
+  $('btnCamStop').disabled = true;
+}
+
+// Grab the current picture as a 320x240 frame of pixel numbers (or null if there is no picture).
+function captureFrame() {
+  if (!source) return null;
+  const el = source.el;
+  if (source.kind === 'camera' && video.readyState < 2) return null;
+  const sw = el.videoWidth || el.naturalWidth || el.width, sh = el.videoHeight || el.naturalHeight || el.height;
+  if (!sw || !sh) return null;
+  // Crop the middle so the picture is 4:3 without stretching.
+  let sx = 0, sy = 0, cw = sw, ch = sh;
+  if (sw / sh > W / H) { cw = sh * W / H; sx = (sw - cw) / 2; } else { ch = sw * H / W; sy = (sh - ch) / 2; }
+  wctx.save();
+  if (source.mirror) { wctx.translate(W, 0); wctx.scale(-1, 1); }   // flip left-right
+  wctx.drawImage(el, sx, sy, cw, ch, 0, 0, W, H);
+  wctx.restore();
+  return wctx.getImageData(0, 0, W, H);                             // W*H*4 numbers: R,G,B,A per pixel
+}
+
+// ---- A built-in sample picture, for when there is no camera --------------
+const sampleCanvas = document.createElement('canvas');
+sampleCanvas.width = W; sampleCanvas.height = H;
+let sampleGreen = { x: 110, y: 130 };
+
+function drawSampleScene() {
+  const c = sampleCanvas.getContext('2d');
+  c.fillStyle = '#d8cdb9'; c.fillRect(0, 0, W, H);                    // plain wall
+  c.fillStyle = '#c4b8a2'; c.fillRect(0, 190, W, 50);                 // table
+  c.fillStyle = '#8c9a6c'; c.fillRect(20, 20, 50, 40);                // dull olive box (low saturation: NOT green)
+  c.fillStyle = '#d11f1f'; c.beginPath(); c.arc(245, 70, 22, 0, 7); c.fill();   // red ball
+  c.fillStyle = '#1fae4b'; c.beginPath(); c.arc(sampleGreen.x, sampleGreen.y, 30, 0, 7); c.fill(); // green ball
+  c.fillStyle = '#1fae4b';                                            // tiny green specks = noise
+  [[200, 150], [260, 200], [40, 120], [150, 40], [290, 20], [70, 220], [300, 120], [180, 215]]
+    .forEach(([x, y]) => c.fillRect(x, y, 2, 2));
+}
+function useSample() {
+  stopCamera();
+  drawSampleScene();
+  source = { kind: 'canvas', el: sampleCanvas, mirror: false };
+  setCamStatus('Using the sample picture. In Step 4, move your mouse over the board to move the green ball.');
+}
+function setSampleGreen(x, y) { sampleGreen = { x, y }; drawSampleScene(); }
+
+function useImageFile(file) {
+  if (!file) return;
+  stopCamera();
+  const img = new Image();                       // stays in the browser: nothing is uploaded
+  img.onload = () => { source = { kind: 'image', el: img, mirror: false }; setCamStatus('Using your picture: ' + file.name); };
+  img.src = URL.createObjectURL(file);
+}
+
+/* ----------------------------------------------------------------------
+   Computer logic: the game
+   ---------------------------------------------------------------------- */
+
+const tickMs = () => Math.round(650 - settings.speed * 55);   // time between snake moves
+
+// Make a brand new game (everything reset).
+function setupGame(s) {
+  const cx = Math.floor(GRID.cols / 2), cy = Math.floor(GRID.rows / 2);
+  const g = {
+    status: 'ready',                    // ready -> playing -> over
+    cols: GRID.cols, rows: GRID.rows,
+    snake: [{ x: cx, y: cy }, { x: cx - 1, y: cy }, { x: cx - 2, y: cy }],   // head first
+    dir: 'right', nextDir: 'right',
+    waiting: true,                      // the snake waits until you give the first direction
+    apples: [], score: 0, target: s.target,
+    acc: 0, lastAte: false, trail: [], tracked: null, why: 'Waiting for the first move.', over: null
+  };
+  while (g.apples.length < s.apples) { const a = newApple(g); if (!a) break; g.apples.push(a); }
+  return g;
+}
+
+// A random empty square for an apple.
+function newApple(g) {
+  const free = [];
+  for (let x = 0; x < g.cols; x++) for (let y = 0; y < g.rows; y++) {
+    if (!g.snake.some(c => c.x === x && c.y === y) && !g.apples.some(a => a.x === x && a.y === y)) free.push({ x, y });
+  }
+  return free.length ? free[Math.floor(Math.random() * free.length)] : null;
+}
+
+// Ask for a turn. A snake cannot turn straight back into itself.
+function setDirection(g, d, why) {
+  if (!d || g.status !== 'playing') return false;
+  if (d === OPPOSITE[g.dir]) { g.why = 'Ignored "' + d + '": the snake cannot turn straight back.'; return false; }
+  g.nextDir = d; g.waiting = false; g.why = why;
+  return true;
+}
+
+// Work out the direction from where the green blob is / how it moved.
+function readDirection(g, blob, now) {
+  if (!blob) { g.trail.length = 0; g.tracked = null; return; }
+  g.tracked = { x: blob.x, y: blob.y };
+  if (settings.control === 'follow') {          // Follow mode: head chases the object
+    const head = g.snake[0];
+    const tx = clamp(Math.floor(blob.x / W * g.cols), 0, g.cols - 1);
+    const ty = clamp(Math.floor(blob.y / H * g.rows), 0, g.rows - 1);
+    const dx = tx - head.x, dy = ty - head.y, options = [];
+    if (dx) options.push([Math.abs(dx), dx > 0 ? 'right' : 'left']);
+    if (dy) options.push([Math.abs(dy), dy > 0 ? 'down' : 'up']);
+    options.sort((a, b) => b[0] - a[0]);
+    for (const [, d] of options) if (d !== OPPOSITE[g.dir]) {
+      setDirection(g, d, 'Object is at square (' + tx + ',' + ty + '), head at (' + head.x + ',' + head.y + ') so go ' + d + '.'); break;
+    }
+    return;
+  }
+  // Swipe mode: compare with where the blob was 0.3 seconds ago.
+  g.trail.push({ x: blob.x, y: blob.y, t: now });
+  while (g.trail.length && now - g.trail[0].t > 300) g.trail.shift();
+  const o = g.trail[0], dx = blob.x - o.x, dy = blob.y - o.y;
+  g.vec = { dx, dy };
+  if (Math.hypot(dx, dy) >= SWIPE_MIN) {         // a big enough move?
+    const d = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+    setDirection(g, d, 'Green moved ' + d + ' (dx=' + dx.toFixed(0) + ', dy=' + dy.toFixed(0) + ').');
+    g.trail.length = 0;                          // start measuring again
+  } else if (!g.waiting) {
+    g.why = 'Green barely moved (' + Math.hypot(dx, dy).toFixed(0) + ' px), keep going ' + g.nextDir + '.';
+  }
+}
+
+// "Move the snake with an object of color": read the direction, then step the snake when it is time.
+function moveSnake(g, blob, dt, now) {
+  if (g.status !== 'playing') return;
+  readDirection(g, blob, now);
+  if (g.waiting) return;
+  g.acc += dt;
+  while (g.acc >= tickMs() && g.status === 'playing') { g.acc -= tickMs(); stepSnake(g); }
+}
+
+// One step: move the head one square, then decide what happened.
+function stepSnake(g) {
+  g.dir = g.nextDir;
+  const d = DIRS[g.dir], head = g.snake[0];
+  const nh = { x: head.x + d.x, y: head.y + d.y };
+  if (nh.x < 0 || nh.y < 0 || nh.x >= g.cols || nh.y >= g.rows) return gameOver(g, 'wall');   // hit the boundary
+  const ai = checkAte(g, nh);
+  const body = ai >= 0 ? g.snake : g.snake.slice(0, -1);   // the tail moves away unless we grow
+  if (body.some(c => c.x === nh.x && c.y === nh.y)) return gameOver(g, 'self');               // hit itself
+  g.snake.unshift(nh);
+  g.lastAte = ai >= 0;
+  if (ai >= 0) {                                 // ate: keep the tail (grow by one), score, new apple
+    g.apples.splice(ai, 1);
+    updateScore(g, 1);
+    const a = newApple(g); if (a) g.apples.push(a);
+    if (g.target > 0 && g.score >= g.target) gameOver(g, 'win');
+  } else {
+    g.snake.pop();                               // no food: same length
+  }
+}
+
+// Does the head square hold an apple? Returns the apple's index, or -1.
+function checkAte(g, head) {
+  return g.apples.findIndex(a => a.x === head.x && a.y === head.y);
+}
+
+// Add points and show the score.
+function updateScore(g, points) {
+  g.score += points;
+  $('score').textContent = g.score;
+}
+
+// End the game and show the final score.
+function gameOver(g, reason) {
+  if (g.status === 'over') return;
+  g.status = 'over';
+  g.over = reason;
+  const titles = { wall: 'You hit the wall!', self: 'You bit yourself!', win: 'You win!', stopped: 'Game stopped' };
+  $('ovTitle').textContent = titles[reason] || 'Game over';
+  $('ovText').textContent = 'Final score: ' + g.score + (g.target > 0 ? ' of ' + g.target : '');
+  $('overlay').classList.add('on');
+  if (step === 4) $('btnAgain').focus();
+}
+
+// Draw one apple (red circle with a little leaf).
+function drawApple(ctx, a) {
+  const c = GRID.cell, x = a.x * c + c / 2, y = a.y * c + c / 2 + 1;
+  ctx.fillStyle = '#e11d1d'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(x, y, c * 0.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#86efac'; ctx.fillRect(x, y - c * 0.55, 4, 5);
+}
+
+// Draw the snake: tail first, head last (so the head is on top).
+function drawSnake(ctx, g) {
+  const c = GRID.cell;
+  for (let i = g.snake.length - 1; i >= 0; i--) {
+    const s = g.snake[i];
+    ctx.fillStyle = i === 0 ? '#14532d' : (i % 2 ? '#22c55e' : '#4ade80');
+    ctx.fillRect(s.x * c + 1, s.y * c + 1, c - 2, c - 2);
+    if (i === 0) {                                // eyes
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(s.x * c + 4, s.y * c + 5, 4, 4); ctx.fillRect(s.x * c + 12, s.y * c + 5, 4, 4);
+    }
+  }
+}
+
+/* ----------------------------------------------------------------------
+   Drawing helpers for the lesson views
+   ---------------------------------------------------------------------- */
+
+function drawFrameTo(canvas, frame) {
+  const c = canvas.getContext('2d');
+  if (frame) { c.putImageData(frame, 0, 0); return; }
+  c.fillStyle = '#1f2937'; c.fillRect(0, 0, canvas.width, canvas.height);
+  c.fillStyle = '#e5e7eb'; c.font = '16px system-ui'; c.textAlign = 'center';
+  c.fillText('No picture yet. Start the camera,', canvas.width / 2, canvas.height / 2 - 8);
+  c.fillText('or use the sample picture.', canvas.width / 2, canvas.height / 2 + 14);
+}
+
+const maskImg = new ImageData(W, H);
+function drawMask(canvas, mask) {
+  const c = canvas.getContext('2d');
+  if (!mask) { c.fillStyle = '#1f2937'; c.fillRect(0, 0, canvas.width, canvas.height); return; }
+  const d = maskImg.data;
+  for (let i = 0, p = 0; i < mask.length; i++, p += 4) { const v = mask[i] ? 255 : 0; d[p] = d[p + 1] = d[p + 2] = v; d[p + 3] = 255; }
+  c.putImageData(maskImg, 0, 0);
+}
+
+// Circle around the blob + a dot at its center.
+function drawMarker(ctx, blob, color) {
+  if (!blob) return;
+  ctx.lineWidth = 3; ctx.strokeStyle = color;
+  ctx.beginPath(); ctx.arc(blob.x, blob.y, blob.radius + 3, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = color; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(blob.x, blob.y, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+}
+
+/* ======================================================================
+   Page wiring (not part of the course blocks)
+   ====================================================================== */
+
+// ---- stepper ----
+function goStep(n) {
+  if (step === 4 && n !== 4 && game && game.status === 'playing') gameOver(game, 'stopped');
+  step = n;
+  document.querySelectorAll('section.step').forEach(s => s.classList.toggle('on', s.id === 'step' + n));
+  document.querySelectorAll('nav.stepper button').forEach(b => {
+    if (+b.dataset.step === n) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
+  });
+  $('barFill').style.width = (n * 25) + '%';
+  document.querySelector('.bar').setAttribute('aria-valuenow', n);
+  $('camBar').classList.toggle('on', n >= 2);
+  if (n === 4 && (!game || game.status === 'over')) resetGameUi();
+  if (history.replaceState) history.replaceState(null, '', '#step' + n);
+  window.scrollTo({ top: 0 });
+}
+document.querySelectorAll('nav.stepper button').forEach(b => b.addEventListener('click', () => goStep(+b.dataset.step)));
+document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => goStep(+b.dataset.go)));
+
+// ---- camera bar ----
+$('btnCam').addEventListener('click', startCamera);
+$('btnCamStop').addEventListener('click', () => { stopCamera(); setCamStatus('Camera is off.'); });
+$('btnSample').addEventListener('click', useSample);
+$('fileImg').addEventListener('change', e => useImageFile(e.target.files[0]));
+
+// ---- step 2: pixel probe ----
+let probe = { x: 160, y: 120 };
+const s2frame = $('s2frame');
+function probeFromMouse(e) {
+  const r = s2frame.getBoundingClientRect();
+  probe = { x: clamp(Math.floor((e.clientX - r.left) / r.width * W), 0, W - 1), y: clamp(Math.floor((e.clientY - r.top) / r.height * H), 0, H - 1) };
+}
+s2frame.addEventListener('mousemove', probeFromMouse);
+s2frame.addEventListener('keydown', e => {
+  const m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (m) { e.preventDefault(); probe = { x: clamp(probe.x + m[0] * (e.shiftKey ? 10 : 1), 0, W - 1), y: clamp(probe.y + m[1] * (e.shiftKey ? 10 : 1), 0, H - 1) }; }
+});
+
+function renderStep2(frame) {
+  drawFrameTo(s2frame, frame);
+  const zc = $('s2zoom').getContext('2d');
+  if (!frame) { zc.fillStyle = '#1f2937'; zc.fillRect(0, 0, 252, 252); return; }
+  const R = 4, cell = 28, px = (x, y) => { const p = (clamp(y, 0, H - 1) * W + clamp(x, 0, W - 1)) * 4; return [frame.data[p], frame.data[p + 1], frame.data[p + 2]]; };
+  for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {      // zoomed 9x9 pixel grid
+    const [r, g, b] = px(probe.x + dx, probe.y + dy);
+    zc.fillStyle = 'rgb(' + r + ',' + g + ',' + b + ')';
+    zc.fillRect((dx + R) * cell, (dy + R) * cell, cell, cell);
+    zc.strokeStyle = 'rgba(255,255,255,.25)'; zc.strokeRect((dx + R) * cell, (dy + R) * cell, cell, cell);
+  }
+  zc.lineWidth = 3; zc.strokeStyle = '#fff'; zc.strokeRect(R * cell, R * cell, cell, cell);
+  zc.lineWidth = 1; zc.strokeStyle = '#000'; zc.strokeRect(R * cell - 2, R * cell - 2, cell + 4, cell + 4);
+  const fc = s2frame.getContext('2d');
+  fc.strokeStyle = '#fff'; fc.lineWidth = 1; fc.strokeRect(probe.x - R, probe.y - R, 2 * R + 1, 2 * R + 1);
+  const [r, g, b] = px(probe.x, probe.y), hsv = rgbToHsv(r, g, b);
+  const txt = 'pixel (' + probe.x + ', ' + probe.y + ')  RGB = (' + r + ', ' + g + ', ' + b + ')  HSV = (' + hsv.join(', ') + ')';
+  if ($('s2read').textContent !== txt) {
+    $('s2read').textContent = txt;
+    let t = '';
+    for (let dy = -1; dy <= 1; dy++) { t += '<tr>'; for (let dx = -1; dx <= 1; dx++) t += '<td>' + px(probe.x + dx, probe.y + dy).join(',') + '</td>'; t += '</tr>'; }
+    $('s2table').innerHTML = t;
+  }
+}
+
+// ---- step 3a: HSV picker ----
+function renderPicker() {
+  const h = +$('pH').value, s = +$('pS').value, v = +$('pV').value;
+  const [r, g, b] = hsvToRgb(h, s, v), css = a => 'rgb(' + a.join(',') + ')';
+  $('oH').textContent = h + ' (= ' + h * 2 + '°)'; $('oS').textContent = s + ' (' + Math.round(s / 2.55) + '%)'; $('oV').textContent = v + ' (' + Math.round(v / 2.55) + '%)';
+  $('pSwatch').style.background = css([r, g, b]);
+  $('pRead').textContent = 'HSV (' + h + ', ' + s + ', ' + v + ')  =  RGB (' + r + ', ' + g + ', ' + b + ')';
+  const stops = (fn, n) => Array.from({ length: n + 1 }, (_, i) => css(fn(i / n)) + ' ' + (i / n * 100).toFixed(0) + '%').join(',');
+  $('stH').style.background = 'linear-gradient(90deg,' + stops(t => hsvToRgb(Math.min(179, t * 179), 255, 255), 12) + ')';
+  $('stS').style.background = 'linear-gradient(90deg,' + stops(t => hsvToRgb(h, t * 255, v), 4) + ')';
+  $('stV').style.background = 'linear-gradient(90deg,' + stops(t => hsvToRgb(h, s, t * 255), 4) + ')';
+  $('stH').firstElementChild.style.left = (h / 179 * 100) + '%';
+  $('stS').firstElementChild.style.left = (s / 255 * 100) + '%';
+  $('stV').firstElementChild.style.left = (v / 255 * 100) + '%';
+}
+['pH', 'pS', 'pV'].forEach(id => $(id).addEventListener('input', renderPicker));
+
+// ---- step 3b: range sliders ----
+const SLIDERS = [['hLo', 'Hue lower', 179], ['hHi', 'Hue upper', 179], ['sLo', 'Saturation lower', 255], ['sHi', 'Saturation upper', 255], ['vLo', 'Value lower', 255], ['vHi', 'Value upper', 255]];
+$('sliders').innerHTML = SLIDERS.map(([k, label, max]) =>
+  '<label class="sl"><span>' + label + '</span><input type="range" id="sl_' + k + '" min="0" max="' + max + '"><output id="out_' + k + '"></output></label>').join('');
+function syncSliders() {
+  for (const [k] of SLIDERS) {
+    $('sl_' + k).value = green[k];
+    $('out_' + k).textContent = k[0] === 'h' ? green[k] + ' (= ' + green[k] * 2 + '°)' : green[k];
+  }
+  $('hueBand').style.background = 'linear-gradient(90deg,' + Array.from({ length: 13 }, (_, i) => 'rgb(' + hsvToRgb(Math.min(179, i / 12 * 179), 255, 255).join(',') + ')').join(',') + ')';
+  const sp = $('hueBand').firstElementChild;
+  sp.style.left = (green.hLo / 179 * 100) + '%'; sp.style.width = (Math.max(1, green.hHi - green.hLo) / 179 * 100) + '%';
+  $('hueNote').textContent = 'The black box is the hue range we accept: OpenCV ' + green.hLo + '–' + green.hHi + ' = ' + green.hLo * 2 + '°–' + green.hHi * 2 + '° on a 360° wheel.';
+}
+SLIDERS.forEach(([k]) => $('sl_' + k).addEventListener('input', () => {
+  green[k] = +$('sl_' + k).value;
+  const base = k.slice(0, 1), lo = base + 'Lo', hi = base + 'Hi';
+  if (green[lo] > green[hi]) { if (k === lo) green[hi] = green[lo]; else green[lo] = green[hi]; }   // keep lower <= upper
+  syncSliders();
+}));
+$('presetCourse').addEventListener('click', () => { green = { ...GREEN_DEFAULT }; syncSliders(); });
+$('presetSlide').addEventListener('click', () => { green = { ...GREEN_DEFAULT, hLo: 35, hHi: 85 }; syncSliders(); });
+
+// ---- step 3c: cleanup controls ----
+function syncCleanup() {
+  cleanup.on = $('cleanOn').checked; cleanup.minRadius = +$('minR').value; cleanup.iterations = +$('cleanIt').value;
+  $('oMinR').textContent = cleanup.minRadius; $('oIt').textContent = cleanup.iterations;
+}
+['cleanOn', 'minR', 'cleanIt'].forEach(id => $(id).addEventListener('input', syncCleanup));
+
+// ---- step 3e: calibrate ----
+let calPoint = null, calSuggest = null;
+function calibrateAt(x, y) {
+  const f = latest.frame;
+  if (!f) { $('calRead').textContent = 'No picture yet. Start the camera or use the sample picture first.'; return; }
+  calPoint = { x, y };
+  let r = 0, g = 0, b = 0, n = 0;
+  for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {     // average a 5x5 patch so one noisy pixel does not fool us
+    const p = (clamp(y + dy, 0, H - 1) * W + clamp(x + dx, 0, W - 1)) * 4; r += f.data[p]; g += f.data[p + 1]; b += f.data[p + 2]; n++;
+  }
+  const [h, s, v] = rgbToHsv(Math.round(r / n), Math.round(g / n), Math.round(b / n));
+  calSuggest = { hLo: clamp(h - 12, 0, 179), hHi: clamp(h + 12, 0, 179), sLo: Math.max(40, Math.round(s * 0.5)), sHi: 255, vLo: Math.max(20, Math.round(v * 0.4)), vHi: 255 };
+  const c = calSuggest;
+  $('calRead').textContent = 'Clicked HSV (' + h + ', ' + s + ', ' + v + ')  →  suggested lower (' + c.hLo + ', ' + c.sLo + ', ' + c.vLo + ')  upper (' + c.hHi + ', ' + c.sHi + ', ' + c.vHi + ')';
+  let note = 'We went 12 hue steps either side, and half the saturation and 40% of the brightness downwards.';
+  if (s < 40) note = 'That spot is gray, white or black, so its hue means little. Click a more colorful spot.';
+  else if (h < 12 || h > 167) note = 'This color is red, and red wraps around the ends of the hue scale. One lower/upper range cannot hold all of it, so the sliders only cover one side.';
+  $('calNote').textContent = note;
+  $('calApply').disabled = false;
+}
+$('eCal').addEventListener('click', e => {
+  const r = $('eCal').getBoundingClientRect();
+  calibrateAt(clamp(Math.floor((e.clientX - r.left) / r.width * W), 0, W - 1), clamp(Math.floor((e.clientY - r.top) / r.height * H), 0, H - 1));
+});
+$('calCenter').addEventListener('click', () => calibrateAt(W / 2, H / 2));
+$('calApply').addEventListener('click', () => { if (calSuggest) { green = { ...calSuggest }; syncSliders(); $('calNote').textContent = 'Applied! Look at the mask in stage b.'; } });
+
+function renderStep3(frame) {
+  drawFrameTo($('bCam'), frame);
+  const det = frame ? detectColor(frame, greenRanges(), detectOpts()) : null;
+  const red = frame ? detectColor(frame, RED_RANGES, detectOpts()) : null;
+  drawMask($('bMask'), det && det.raw);
+  drawMask($('cRaw'), det && det.raw);
+  drawMask($('cClean'), det && det.mask);
+  $('cRawN').textContent = det ? det.rawCount : 0;
+  $('cCleanN').textContent = det ? det.count : 0;
+  drawFrameTo($('dTrack'), frame);
+  const dc = $('dTrack').getContext('2d');
+  if (det) { drawMarker(dc, det.blob, '#16a34a'); drawMarker(dc, red.blob, '#dc2626'); }
+  const fmt = (name, b) => name + ': ' + (b ? '(x=' + b.x.toFixed(0) + ', y=' + b.y.toFixed(0) + ') radius ' + b.radius.toFixed(0) : 'not found');
+  $('dGreen').textContent = fmt('Green', det && det.blob);
+  $('dRed').textContent = fmt('Red', red && red.blob);
+  drawFrameTo($('eCal'), frame);
+  if (calPoint) { const c = $('eCal').getContext('2d'); c.strokeStyle = '#fff'; c.lineWidth = 2; c.strokeRect(calPoint.x - 6, calPoint.y - 6, 12, 12); c.strokeStyle = '#000'; c.strokeRect(calPoint.x - 8, calPoint.y - 8, 16, 16); }
+}
+
+// ---- step 4: game ----
+$('dbgOn').addEventListener('change', () => { $('dbg').hidden = !$('dbgOn').checked; });
+
+function syncSettings() {
+  settings.speed = +$('setSpeed').value;
+  settings.apples = clamp(+$('setApples').value || 1, 1, 5);
+  settings.target = clamp(+$('setTarget').value || 0, 0, 50);
+  settings.control = $('setControl').value;
+  $('oSpeed').textContent = settings.speed;
+}
+['setSpeed', 'setApples', 'setTarget', 'setControl'].forEach(id => $(id).addEventListener('input', syncSettings));
+
+function resetGameUi() {
+  syncSettings();
+  game = setupGame(settings);
+  $('score').textContent = 0;
+  $('targetTxt').textContent = settings.target > 0 ? ' / ' + settings.target : '';
+  $('overlay').classList.remove('on');
+  $('btnStart').disabled = false;
+}
+function startGame() {
+  if (!game || game.status === 'over') resetGameUi();
+  game.status = 'playing';
+  $('btnStart').disabled = true;
+  $('btnStart').blur();
+}
+function stopGame() { if (game && game.status === 'playing') gameOver(game, 'stopped'); }
+function playAgain() { resetGameUi(); startGame(); }
+$('btnStart').addEventListener('click', startGame);
+$('btnStop').addEventListener('click', stopGame);
+$('btnAgain').addEventListener('click', playAgain);
+
+// Mouse moves the green ball when the sample picture is used (a way to play without a camera).
+$('game').addEventListener('mousemove', e => {
+  if (!source || source.kind !== 'canvas') return;
+  const r = $('game').getBoundingClientRect();
+  setSampleGreen(clamp((e.clientX - r.left) / r.width * W, 30, W - 30), clamp((e.clientY - r.top) / r.height * H, 30, H - 30));
+});
+
+// Keyboard fallback + Q to stop.
+window.addEventListener('keydown', e => {
+  if (step !== 4) return;
+  if (e.target.matches('input, select, textarea')) return;
+  const k = e.key.toLowerCase();
+  if (k === 'q') { stopGame(); return; }
+  const map = { arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down', arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right' };
+  if (!map[k]) return;
+  e.preventDefault();
+  if (!game || game.status === 'over') return;
+  if (game.status === 'ready') startGame();
+  setDirection(game, map[k], 'Keyboard: ' + map[k] + '.');
+});
+
+function renderGame(frame, det, now) {
+  const ctx = $('game').getContext('2d'), c = GRID.cell, g = game;
+  if (frame) { ctx.drawImage(work, 0, 0, 480, 360); ctx.fillStyle = 'rgba(15,23,42,.35)'; ctx.fillRect(0, 0, 480, 360); }
+  else { ctx.fillStyle = '#0f2a1a'; ctx.fillRect(0, 0, 480, 360); }
+  ctx.strokeStyle = 'rgba(255,255,255,.07)'; ctx.lineWidth = 1;                 // faint grid
+  for (let x = 0; x <= g.cols; x++) { ctx.beginPath(); ctx.moveTo(x * c, 0); ctx.lineTo(x * c, 360); ctx.stroke(); }
+  for (let y = 0; y <= g.rows; y++) { ctx.beginPath(); ctx.moveTo(0, y * c); ctx.lineTo(480, y * c); ctx.stroke(); }
+  if (det && det.blob) {                                                         // where the computer sees your object
+    ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
+    ctx.beginPath(); ctx.arc(det.blob.x * 1.5, det.blob.y * 1.5, det.blob.radius * 1.5 + 3, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+  }
+  g.apples.forEach(a => drawApple(ctx, a));
+  drawSnake(ctx, g);
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 18px system-ui'; ctx.textAlign = 'left';
+  ctx.shadowColor = '#000'; ctx.shadowBlur = 4;
+  ctx.fillText('Score: ' + g.score + (g.target > 0 ? ' / ' + g.target : ''), 10, 24);   // score on the game frame
+  if (g.status === 'ready') { ctx.textAlign = 'center'; ctx.fillText('Press Start (or an arrow key)', 240, 345); }
+  else if (g.status === 'playing' && g.waiting) { ctx.textAlign = 'center'; ctx.fillText('Swipe your green object, or press an arrow key, to begin!', 240, 345); }
+  ctx.shadowBlur = 0;
+
+  // hint line
+  const hint = $('gameHint');
+  let cls = 'ok', text = 'Green object found. Swipe it to steer.';
+  if (!source) { cls = 'info'; text = 'No camera or picture. Play with the arrow keys or W A S D.'; }
+  else if (!det || !det.blob) { cls = 'warn'; text = 'No green object found. Hold a solid green object in view, or use the arrow keys.'; }
+  else if (settings.control === 'follow') text = 'Green object found. The snake chases it.';
+  if (hint.className !== cls || hint.textContent !== text) { hint.className = cls; hint.textContent = text; }
+
+  if (!$('dbg').hidden) {                                                        // "How the computer decided"
+    drawMask($('dbgMask'), det && det.mask);
+    const b = det && det.blob;
+    $('dbgXY').textContent = b ? '(' + b.x.toFixed(0) + ', ' + b.y.toFixed(0) + ')' : 'not found';
+    $('dbgCell').textContent = b ? '(' + clamp(Math.floor(b.x / W * g.cols), 0, g.cols - 1) + ', ' + clamp(Math.floor(b.y / H * g.rows), 0, g.rows - 1) + ')' : '—';
+    $('dbgDir').textContent = g.waiting && g.status !== 'over' ? 'waiting' : g.dir;
+    $('dbgWhy').textContent = g.why;
+    $('dbgAte').textContent = g.lastAte ? 'YES' : 'no';
+  }
+}
+
+/* ----------------------------------------------------------------------
+   The main loop: this is the "repeat while true" block of the course program.
+   ---------------------------------------------------------------------- */
+let lastT = performance.now();
+function loop(now) {
+  const dt = Math.min(now - lastT, 250); lastT = now;
+  const frame = captureFrame();                  // Capture camera frame
+  latest.frame = frame;
+  if (step === 2) renderStep2(frame);
+  else if (step === 3) renderStep3(frame);
+  else if (step === 4 && game) {
+    const det = frame ? detectColor(frame, greenRanges(), detectOpts()) : null;
+    moveSnake(game, det && det.blob, dt, now);   // Move the snake with the object of color
+    renderGame(frame, det, now);                 // Draw apple, snake, score, frame
+  }
+  requestAnimationFrame(loop);
+}
+
+// ---- start ----
+renderPicker(); syncSliders(); syncCleanup(); syncSettings();
+goStep(/^#step([1-4])$/.test(location.hash) ? +location.hash.slice(5) : 1);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
